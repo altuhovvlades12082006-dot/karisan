@@ -1,6 +1,7 @@
 import {normalizePhone,phoneCountries,countryCodes} from './phone.js';
 import {mountNovaCheckout} from './nova-checkout.js';
 import {deliveryAvailability,checkoutMessages,loadCheckoutData} from './checkout-state.js';
+import {deliveryRequestScope} from './delivery-request.js';
 const $=s=>document.querySelector(s);
 const copy={
 uk:{title:'Доставка й оплата',contact:'Одержувач',name:'Ім’я та прізвище',phone:'Телефон',delivery:'Доставка',city:'Місто / населений пункт',branch:'Відділення або поштомат',postcode:'Поштовий індекс відділення',payment:'Оплата',cod:'Післяплата',card:'Онлайн карткою',soon:'Готується до запуску',note:'Комісія за післяплату та доставка оплачуються окремо за тарифами перевізника.',comment:'Коментар до замовлення',review:'Перевірити замовлення',back:'Редагувати',total:'Товари',shipping:'Доставка',tariff:'За тарифами перевізника',pending:'Це перевірка даних, не підтверджене замовлення. Прийом замовлень ще готується до запуску.',contactShop:'Зателефонувати магазину',empty:'Спочатку додайте товар до кошика.',lookup:'Знайти відділення',unavailable:'Автоматичний пошук ще не підключено. Вкажіть відділення вручну.',error:'Не вдалося завантажити відділення. Спробуйте ще раз.',choose:'Оберіть відділення',invalid:'Перевірте український номер телефону.',stock:'Кількість або товар змінилися. Поверніться до кошика.',privacy:'Дані поки залишаються на цій сторінці й не надсилаються магазину.'},
@@ -30,7 +31,20 @@ function render(){
  phoneInput.addEventListener('blur',()=>{try{const normalized=normalizePhone(phoneInput.value);const countries=phoneCountries(lang).filter(x=>normalized.startsWith('+'+x.code));const longest=Math.max(...countries.map(x=>x.code.length));const selected=countries.find(x=>x.id===countrySelect.value&&x.code.length===longest)||countries.find(x=>x.code.length===longest);if(selected){countrySelect.value=selected.id;previousCode=selected.code;}phoneInput.value=normalized;}catch{}});
  function change(){const selected=form.elements.carrier.value,ukr=selected==='ukr';form.elements.postcode.closest('label').hidden=!ukr;form.elements.postcode.required=ukr;$('#delivery-status').textContent=deliveryState.selected?(config[selected]?'':checkoutMessages[lang].unavailable):checkoutMessages[lang].none;$('#lookup-branch').disabled=!config[selected];$('#branch-options-label').hidden=true}
  change();form.elements.carrier.forEach(r=>r.addEventListener('change',()=>{form.elements.branch.value='';change()}));
- $('#lookup-branch').addEventListener('click',async()=>{const carrier=form.elements.carrier.value;if(carrier==='nova')return;const q=form.elements.postcode.value;if(!q)return;const button=$('#lookup-branch');button.disabled=true;try{const res=await fetch('/api/delivery?carrier='+carrier+'&q='+encodeURIComponent(q));if(!res.ok)throw Error();const data=await res.json();$('#branch-options').innerHTML='<option value="">'+t.choose+'</option>'+data.branches.map(b=>'<option data-office-id="'+esc(b.id)+'" value="'+esc(b.label)+'">'+esc(b.label)+'</option>').join('');$('#branch-options-label').hidden=false;$('#delivery-status').textContent=data.branches.length?'':t.error}catch{$('#delivery-status').textContent=t.error}finally{button.disabled=false}});
+ const ukrRequests=deliveryRequestScope();
+ const cancelUkrLookup=()=>{ukrRequests.cancel();const selected=form.elements.carrier.value;form.querySelector('#lookup-branch').disabled=!config[selected];};
+ form.elements.postcode.addEventListener('input',cancelUkrLookup);
+ for(const radio of form.elements.carrier)radio.addEventListener('change',cancelUkrLookup);
+ $('#lookup-branch').addEventListener('click',async()=>{
+  const carrier=form.elements.carrier.value,q=form.elements.postcode.value;if(carrier!=='ukr'||!config.ukr||!/^\d{5}$/.test(q))return;
+  const ticket=ukrRequests.start(),button=form.querySelector('#lookup-branch'),status=form.querySelector('#delivery-status');button.disabled=true;
+  const relevant=()=>ticket.isCurrent()&&form.isConnected&&form.elements.carrier.value===carrier&&form.elements.postcode.value===q;
+  try{
+   const res=await fetch('/api/delivery?carrier=ukr&q='+encodeURIComponent(q),{cache:'no-store',signal:ticket.signal});if(!res.ok)throw Error();const data=await res.json();if(!Array.isArray(data.branches))throw Error();if(!relevant())return;
+   form.querySelector('#branch-options').innerHTML='<option value="">'+t.choose+'</option>'+data.branches.map(b=>'<option data-office-id="'+esc(b.id)+'" value="'+esc(b.label)+'">'+esc(b.label)+'</option>').join('');form.querySelector('#branch-options-label').hidden=false;status.textContent=data.branches.length?'':t.error;
+  }catch{if(relevant())status.textContent=t.error;}
+  finally{if(relevant())button.disabled=false;}
+ });
  $('#branch-options').addEventListener('change',e=>form.elements.branch.value=e.target.value);
  mountNovaCheckout(form,{enabled:config.nova,lang,draft});
  const ukrId=document.createElement('input');ukrId.type='hidden';ukrId.name='ukrBranchId';ukrId.value=draft.ukrBranchId||'';form.append(ukrId);

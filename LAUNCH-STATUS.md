@@ -1,5 +1,9 @@
 # Launch checkpoint — 2026-11-09
 
+> Historical checks below. See [current audit dated 2026-12-11](AUDIT-2026-12-11.md):
+> Supabase hostname currently does not resolve; catalogue/sitemap return 503.
+> Production launch is blocked. Do not treat November PASS labels as current availability.
+
 Scope: local `feature/production-launch`, existing Supabase project. Not a production release.
 
 | Component | Status | Evidence / remaining work |

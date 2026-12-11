@@ -10,11 +10,12 @@ export async function GET(request:Request){
   try{
     const denied=await guard(request);if(denied)return denied;
     if(usesSupabase(env)){
-      const products=await supabaseProducts(env);let storage=false;
+      let products:any[]=[],catalogReady=false;try{products=await supabaseProducts(env);catalogReady=true;}catch{}
+      let storage=false;
       let crm=false;try{await crmRPC(env,'server_crm_counts',{});crm=true;}catch{}
       try{await supabaseClient(env)('/storage/v1/bucket/product-images');storage=true;}catch{}
       return json({checkedAt:new Date().toISOString(),checks:[
-        {label:'Каталог Supabase',ready:true,detail:`Сайт і ця адмінка читають одну базу Supabase. Активних товарів: ${products.length}.`},
+        {label:'Каталог Supabase',ready:catalogReady,detail:catalogReady?`Сайт і ця адмінка читають одну базу Supabase. Активних товарів: ${products.length}.`:'База недоступна. Перевірте статус проєкту Supabase, адресу та серверні доступи. Каталог і оформлення не готові до запуску; резервні або вигадані товари не підставляються.'},
         {label:'Вхід адміністратора',ready:credentialsReady(),detail:'Збережено захищений серверний вхід через пошту і пароль; сесії поки у D1.'},
         {label:'Фото Supabase',ready:storage,detail:storage?'Сховище доступне.':'Перевірте сховище перед завантаженням фото.'},
         {label:'CRM Supabase',ready:crm,detail:crm?'CRM підключено: статуси, фактичні надходження, повернення та рух залишків. Старі D1-замовлення не змішуються.':'Перевірте міграції 009–010 і підключення CRM.'},
