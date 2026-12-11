@@ -1,4 +1,5 @@
 // Server only: fixed upstream, allowlisted operations, no key or raw errors returned.
+import {deliveryCoordinates} from '../lib/delivery-coordinates.mjs';
 export const validRef=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 export class DeliveryError extends Error{constructor(code,status=400){super(code);this.status=status;}}
 const text=(value,max=100)=>typeof value==='string'?value.trim().slice(0,max):'';
@@ -36,7 +37,7 @@ export async function novaBranches(env,{cityRef,q='',page,type='all'},fetcher=fe
   // Without a search, early pages may contain only branches and hide all lockers.
   const query=text(q)||(type==='postomat'?'Поштомат':'');
   const data=await novaCall(env,'Address','getWarehouses',{CityRef:cityRef,FindByString:query,Page:String(page),Limit:'200',Language:'UA'},fetcher);
-  const branches=data.filter(b=>validRef(b.Ref)&&b.CityRef===cityRef&&b.WarehouseStatus==='Working'&&/^\d{1,8}$/.test(String(b.Number||''))).map(b=>({id:b.Ref,cityRef:b.CityRef,city:text(b.CityDescription),number:String(b.Number),label:[text(b.CityDescription),text(b.Description,300)].filter(Boolean).join(' · '),address:text(b.ShortAddress,300),phone:/^\+?[\d\s()-]{6,30}$/.test(b.Phone||'')?String(b.Phone).replace(/[^\d+]/g,''):'',type:branchKind(b),typeRef:b.TypeOfWarehouse||''}));
+  const branches=data.filter(b=>validRef(b.Ref)&&b.CityRef===cityRef&&b.WarehouseStatus==='Working'&&/^\d{1,8}$/.test(String(b.Number||''))).map(b=>({id:b.Ref,cityRef:b.CityRef,city:text(b.CityDescription),number:String(b.Number),label:[text(b.CityDescription),text(b.Description,300)].filter(Boolean).join(' · '),address:text(b.ShortAddress,300),coordinates:deliveryCoordinates(b.Latitude,b.Longitude),phone:/^\+?[\d\s()-]{6,30}$/.test(b.Phone||'')?String(b.Phone).replace(/[^\d+]/g,''):'',type:branchKind(b),typeRef:b.TypeOfWarehouse||''}));
   return {branches:branches.filter(b=>type==='all'||b.type===type),page,hasMore:data.length===200};
 }
 export async function verifyNovaSelection(env,delivery,fetcher=fetch){

@@ -2,6 +2,8 @@ declare namespace Cloudflare {
   interface Env {
     CATALOG_BACKEND?: string;
     SUPABASE_URL?: string;
+    SUPABASE_PUBLISHABLE_KEY?: string;
+    CUSTOMER_ACCOUNTS_ENABLED?: string;
     SUPABASE_SERVICE_ROLE_KEY?: string;
     PUBLIC_SITE_URL?: string;
     DB?: D1Database;

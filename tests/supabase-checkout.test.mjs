@@ -38,3 +38,12 @@ test('successful retry returns its receipt without contacting carrier or reservi
   assert.equal(calls,1);assert.equal(result.amount,1000);assert.equal(result.status,'processing');
   await assert.rejects(()=>createSupabaseOrder(env,{...raw,comment:'changed'},'ZZ',async()=>Response.json([{client_request_hash:hash}])),/іншими даними/);
 });
+test('customer identity participates in idempotency; cart cannot claim an account',async()=>{
+ const raw={key:'b'.repeat(64),consent:true,customer:{name:'QA test',phone:'+380501234567',email:'cart@example.com'},account_user_id:'forged',delivery:{carrier:'ukr',city:'QA',branch:'QA',postcode:'01001',branchId:'123'},payment:'cod',items:[{product:'p',variant:'v',qty:1,expectedAmount:1000}]};
+ const account={id:'11111111-2222-4333-8444-555555555555',email:'verified@example.com'},validated=validateCheckout(raw);validated.customer.email=account.email;
+ const hash=await digest(JSON.stringify({...validated,key:undefined,account_user_id:account.id}));const env={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'sb_secret_fixture',SUPABASE_CHECKOUT_ENABLED:'true'};
+ const mock=async()=>Response.json([{id:'order',order_number:'KS-QA',total:10,client_request_hash:hash}]);
+ assert.equal((await createSupabaseOrder(env,raw,'ZZ',mock,account)).amount,1000);
+ await assert.rejects(()=>createSupabaseOrder(env,raw,'ZZ',mock),e=>e.status===409);
+ await assert.rejects(()=>createSupabaseOrder(env,raw,'ZZ',mock,{...account,id:'22222222-2222-4333-8444-555555555555'}),e=>e.status===409);
+});

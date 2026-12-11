@@ -1,7 +1,7 @@
 // Mount on the same origin under /api/* when enabling server-side commerce.
 // Secrets belong in runtime environment variables, never in browser JS.
 import {novaCities,novaBranches,DeliveryError} from './nova-poshta.mjs';
-import {ukrBranches} from './ukrposhta.mjs';
+import {ukrBranches,ukrCities,ukrCityBranches} from './ukrposhta.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export default {async fetch(request,env){
  const url=new URL(request.url);
@@ -18,6 +18,14 @@ export default {async fetch(request,env){
    if(action!=='branches')return json({error:'invalid_action'},400);
    return json(await novaBranches(env,{cityRef:url.searchParams.get('cityRef'),q,page,type:url.searchParams.get('type')||'all'}));
   }
+  const action=url.searchParams.get('action');
+  if(action==='cities'){if(q.length<2)return json({error:'invalid_query'},400);return json(await ukrCities(env,q));}
+  if(action==='branches'&&url.searchParams.has('cityId')){
+    const cityId=url.searchParams.get('cityId'),regionId=url.searchParams.get('regionId'),districtId=url.searchParams.get('districtId')||'';
+    if(!/^\d{1,12}$/.test(cityId||'')||!/^\d{1,12}$/.test(regionId||'')||districtId&&!/^\d{1,12}$/.test(districtId))return json({error:'invalid_selection'},400);
+    return json({branches:await ukrCityBranches(env,{cityId,regionId,districtId})});
+  }
+  if(action&&action!=='branches')return json({error:'invalid_action'},400);
   if(!/^\d{5}$/.test(q))return json({error:'invalid_postcode'},400);
   return json({branches:await ukrBranches(env,q)});
  }catch(error){return json({error:error instanceof DeliveryError?error.message:'carrier_unavailable'},error instanceof DeliveryError?error.status:502)}
