@@ -36,7 +36,7 @@ export async function novaBranches(env,{cityRef,q='',page,type='all'},fetcher=fe
   // Without a search, early pages may contain only branches and hide all lockers.
   const query=text(q)||(type==='postomat'?'Поштомат':'');
   const data=await novaCall(env,'Address','getWarehouses',{CityRef:cityRef,FindByString:query,Page:String(page),Limit:'200',Language:'UA'},fetcher);
-  const branches=data.filter(b=>validRef(b.Ref)&&b.CityRef===cityRef&&(!b.WarehouseStatus||b.WarehouseStatus==='Working')).map(b=>({id:b.Ref,cityRef:b.CityRef,city:b.CityDescription||'',number:String(b.Number||''),label:[b.CityDescription,b.Description].filter(Boolean).join(' · '),type:branchKind(b),typeRef:b.TypeOfWarehouse||''}));
+  const branches=data.filter(b=>validRef(b.Ref)&&b.CityRef===cityRef&&b.WarehouseStatus==='Working'&&/^\d{1,8}$/.test(String(b.Number||''))).map(b=>({id:b.Ref,cityRef:b.CityRef,city:text(b.CityDescription),number:String(b.Number),label:[text(b.CityDescription),text(b.Description,300)].filter(Boolean).join(' · '),address:text(b.ShortAddress,300),phone:/^\+?[\d\s()-]{6,30}$/.test(b.Phone||'')?String(b.Phone).replace(/[^\d+]/g,''):'',type:branchKind(b),typeRef:b.TypeOfWarehouse||''}));
   return {branches:branches.filter(b=>type==='all'||b.type===type),page,hasMore:data.length===200};
 }
 export async function verifyNovaSelection(env,delivery,fetcher=fetch){

@@ -10,7 +10,7 @@ for(const [value,label]of Object.entries(categories)){for(const select of[$('#fi
 async function api(path,options={}){const r=await fetch('/api/admin/'+path,{...options,headers:{...options.headers},cache:'no-store'});let data;try{data=await r.json();}catch{throw Error('Сервер тимчасово недоступний. Спробуйте ще раз.');}if(!r.ok)throw Error(data.error||'Не вдалося виконати дію');return data;}
 async function start(){try{const s=await api('session');$('#signout').hidden=!s.admin;
   $('#gate').hidden=s.admin;$('#workspace').hidden=!s.admin;
-  if(s.admin){$('#login-form').reset();await refresh();mountCRM();mountReadiness();await mountStatistics();}
+  if(s.admin){$('#login-form').reset();mountCRM();mountReadiness();try{await refresh();}catch(e){$('#status').textContent=e.message;}await mountStatistics();}
   else{$('#login-form').hidden=!s.configured;$('#gate-message').textContent=s.configured?'Введіть пошту та пароль для керування магазином.':'Вхід ще налаштовується. Спробуйте пізніше.';}
 }catch(e){$('#gate-message').textContent=e.message;}}
 $('#login-form').onsubmit=async e=>{e.preventDefault();const b=$('#login-submit');b.disabled=true;$('#login-error').textContent='';try{await api('session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:e.target.elements.email.value,password:e.target.elements.password.value})});await start();}catch(e){$('#login-error').textContent=e.message;}finally{b.disabled=false;}};

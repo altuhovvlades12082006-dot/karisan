@@ -32,6 +32,15 @@ test('warehouse and locker selection are separated, refs retained and closed/wro
   assert.deepEqual((await novaBranches(env,{cityRef:city,type:'branch'},fetcher)).branches.map(x=>x.id),[branch]);
   assert.deepEqual((await novaBranches(env,{cityRef:city,type:'postomat'},fetcher)).branches.map(x=>x.id),[locker]);
 });
+test('only confirmed Working locations with valid numbers are offered',async()=>{
+ const fetcher=mock([{...points[0],WarehouseStatus:undefined},{...points[0],WarehouseStatus:'Closed'},{...points[0],Number:'unknown'},points[0]]);
+ const list=await novaBranches(env,{cityRef:city,type:'branch'},fetcher);assert.equal(list.branches.length,1);
+});
+test('official point address and carrier phone are preserved, unsafe contact values omitted',async()=>{
+ const fetcher=mock([{...points[0],ShortAddress:'Київ, Тестова, 1',Phone:'380800500609'}, {...points[1],Phone:'javascript:alert(1)'}]);
+ const list=await novaBranches(env,{cityRef:city,type:'all'},fetcher);
+ assert.equal(list.branches[0].address,'Київ, Тестова, 1');assert.equal(list.branches[0].phone,'380800500609');assert.equal(list.branches[1].phone,'');
+});
 test('pagination uses raw page size even if type filter removes every result',async()=>{
   const r=await novaBranches(env,{cityRef:city,type:'postomat',page:3},mock(Array.from({length:200},()=>points[0])));
   assert.equal(r.hasMore,true);assert.equal(r.page,3);assert.equal(r.branches.length,0);
