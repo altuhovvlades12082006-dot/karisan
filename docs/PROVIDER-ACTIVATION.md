@@ -27,7 +27,8 @@ carrier lookups disabled. These are negative safety checks, not provider E2E.
 1. Open the business cabinet for Nova Poshta and obtain the API key. Configure
    `NOVA_POSHTA_API_KEY` on the server, not Git or the browser.
 2. Arrange Ukrposhta API access under the owner's agreement. Configure
-   `UKRPOSHTA_BEARER` on the server. Current adapter searches by 5-digit postcode.
+   `UKRPOSHTA_BEARER` on the server. Buyers select a city and office from a list or map. The server verifies the selected ID against the automatic postcode before order creation.
+   For local setup on macOS, open scripts/Укрпочта.command and paste the address classifier Bearer into the hidden prompt. It checks Khmelnytskyi, office addresses and a postcode lookup before writing to ignored .dev.vars. Use node scripts/connect-ukr-local.mjs --check for read-only rechecking. Production configuration remains separate.
 3. Register/verify the business in LiqPay and obtain **sandbox** merchant keys.
    Configure `LIQPAY_MODE=sandbox`, explicit `LIQPAY_API_VERSION` (currently 7,
    legacy 3 supported only if that is the merchant's confirmed API contract),

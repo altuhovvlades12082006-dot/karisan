@@ -21,7 +21,7 @@ Set server secrets:
 - NOVA_POSHTA_API_KEY
 - UKRPOSHTA_BEARER
 
-The existing frontend detects configured carriers and enables branch lookup. Nova Poshta uses city-name lookup; Ukrposhta uses a 5-digit branch postcode. Timeouts and unavailable credentials return explicit errors. This is branch lookup, not shipment creation, label printing, delivery pricing or tracking. Validate both carrier accounts with live credentials before launch.
+The existing frontend detects configured carriers and enables branch lookup. Nova Poshta uses city-name lookup; Ukrposhta searches by city and uses the selected office postcode for server verification. Timeouts and unavailable credentials return explicit errors. This is branch lookup, not shipment creation, label printing, delivery pricing or tracking. Validate both carrier accounts with live credentials before launch.
 
 Official references:
 - https://novaposhta.ua/for-business/cooperation/integration/

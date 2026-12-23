@@ -16,3 +16,14 @@ test('closed, restricted, nondelivery and wrong-postcode offices are excluded',a
 test('invalid postcode and absent credentials do not call upstream',async()=>{const no=()=>{throw Error('must not fetch');};await assert.rejects(()=>ukrBranches(env,'1001',no),/invalid_postcode/);await assert.rejects(()=>ukrBranches({},'01001',no),/not_configured/);});
 test('server verifies office ID and saves canonical delivery data',async()=>{const d=await verifyUkrSelection(env,{branchId:'2700',postcode:'01001',city:'forged',branch:'forged'},mock(row));assert.equal(d.city,'Київ');assert.equal(d.branchId,'2700');assert.equal(d.verified,true);await assert.rejects(()=>verifyUkrSelection(env,{branchId:'999',postcode:'01001'},mock(row)));});
 test('malformed and failed provider responses are sanitized',async()=>{await assert.rejects(()=>ukrBranches(env,'01001',async()=>Response.json({private:'fixture-only'})),e=>e.message==='carrier_unavailable');await assert.rejects(()=>ukrBranches(env,'01001',async()=>{throw Error('fixture-only');}),e=>e.message==='carrier_unavailable');});
+test('Ukrposhta canonical city and office survive checkout and CRM without duplicate city',async()=>{
+ const {prepareSupabaseOrder}=await import('../lib/supabase-checkout.mjs');
+ const {mapOrder}=await import('../lib/supabase-crm.mjs');
+ const payload=await prepareSupabaseOrder(env,{key:'a'.repeat(64),consent:true,customer:{name:'QA test',phone:'+380501234567'},delivery:{carrier:'ukr',city:'wrong',branch:'wrong',postcode:'01001',branchId:'2700'},payment:'cod',items:[{product:'p',variant:'v',qty:1,expectedAmount:100}]},mock({...row,POCITY_ID:'29713'}));
+ const order=mapOrder({...payload,delivery_reference:{city_id:payload.city_id,branch_id:payload.branch_id}});
+ const d=order.data.delivery;
+ assert.deepEqual([d.city,d.cityRef,d.branch,d.branchId,d.postcode],['Київ','29713',row.ADDRESS,'2700','01001']);
+});
+test('incomplete office rows cannot be selected',async()=>{
+ assert.deepEqual(await ukrBranches(env,'01001',mock([{...row,CITY_UA:null},{...row,ADDRESS:null,PO_SHORT:null}])),[]);
+});
