@@ -1,9 +1,10 @@
+import {adminRequest} from './admin-request.js';
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('uk-UA',{style:'currency',currency:'UAH'}).format(n/100),date=d=>new Date(d).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv'});
 const statuses={new:'Нове',processing:'В роботі',shipped:'Відправлено',completed:'Виконано',cancelled:'Скасовано',returned:'Товар повернуто'},actions={created:'Створено',processing:'Взято в роботу',shipped:'Відправлено',completed:'Виконано',cancelled:'Скасовано',payment:'Підтверджено надходження',refund:'Повернення коштів',restock:'Повернуто на склад',note:'Оновлено нотатку'};
 const sourceName={direct:'Прямий / невідомий',search:'Пошук',social:'Соцмережі',other:'Інший сайт'};
 let view='orders',query='',filter='',page=0,generation=0,currentOrder=null,customerRows=[],busy=false;
-async function api(path,body){const r=await fetch('/api/admin/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});let data;try{data=await r.json();}catch{throw Error('Сервер недоступний. Спробуйте ще раз');}if(!r.ok)throw Error(data.error||'Не вдалося виконати операцію');return data;}
+async function api(path,body){const r=await adminRequest('/api/admin/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});let data;try{data=await r.json();}catch{throw Error('Сервер недоступний. Спробуйте ще раз');}if(!r.ok)throw Error(data.error||'Не вдалося виконати операцію');return data;}
 function country(code){if(!code||code==='ZZ')return 'Невідомо';try{return new Intl.DisplayNames(['uk'],{type:'region'}).of(code)||code;}catch{return code;}}
 export function clearCRM(){generation++;currentOrder=null;customerRows=[];$('#crm-dialog')?.close();$('#crm-dialog')?.remove();$('#crm-panel')?.replaceChildren();}
 export function mountCRM(){let panel=$('#crm-panel');if(!panel){panel=document.createElement('section');panel.id='crm-panel';panel.hidden=true;$('#workspace').append(panel);}for(const v of['orders','customers','stock'])$('#tab-'+v).onclick=()=>openView(v);}

@@ -1,3 +1,4 @@
+import {adminRequest} from './admin-request.js';
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('uk-UA',{style:'currency',currency:'UAH',maximumFractionDigits:2}).format(n/100);
@@ -6,7 +7,7 @@ const countryName=code=>{if(!code||code==='ZZ')return 'Невідомо';try{ret
 const day=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const shift=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 let snapshot=null,sales=[],editing=null,requestVersion=0;
-async function api(path,options={}){const r=await fetch('/api/admin/'+path,{cache:'no-store',...options});const data=await r.json();if(!r.ok)throw Error(data.error||'Не вдалося завантажити статистику');return data;}
+async function api(path,options={}){const r=await adminRequest('/api/admin/'+path,{cache:'no-store',...options});const data=await r.json();if(!r.ok)throw Error(data.error||'Не вдалося завантажити статистику');return data;}
 function switchTab(which){$('#statistics-panel').hidden=which!=='overview';$('#products-panel').hidden=which!=='products';if($('#crm-panel'))$('#crm-panel').hidden=true;for(const tab of['orders','customers','stock'])$('#tab-'+tab)?.setAttribute('aria-pressed','false');$('#tab-overview').setAttribute('aria-pressed',String(which==='overview'));$('#tab-products').setAttribute('aria-pressed',String(which==='products'));if(which==='products')document.dispatchEvent(new Event('refresh-products'));}
 export function clearStatistics(){requestVersion++;snapshot=null;sales=[];editing=null;$('#sale-editor')?.close();$('#sale-editor')?.remove();$('#statistics-panel').replaceChildren();}
 export async function mountStatistics(){

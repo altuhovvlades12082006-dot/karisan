@@ -1,3 +1,4 @@
+import {adminRequest} from './admin-request.js';
 let generation=0;
 export function clearReadiness(){generation++;document.querySelector('#launch-readiness')?.remove();}
 export function mountReadiness(){
@@ -10,7 +11,7 @@ export function mountReadiness(){
   box.append(summary,description,list,refresh);document.querySelector('.admin-tabs').after(box);
   async function load(){
     refresh.disabled=true;
-    try{const response=await fetch('/api/admin/readiness',{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Перевірка недоступна');if(current!==generation)return;
+    try{const response=await adminRequest('/api/admin/readiness',{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Перевірка недоступна');if(current!==generation)return;
       list.replaceChildren();let pending=0;
       for(const check of data.checks){if(!check.ready)pending++;const item=document.createElement('li');const heading=document.createElement('strong');heading.textContent=`${check.ready?'Працює':'Потребує уваги'} — ${check.label}`;const detail=document.createElement('p');detail.textContent=check.detail;item.append(heading,detail);list.append(item);}
       summary.textContent=`Готовність до запуску · ${pending?`${pending} пунктів потребують уваги`:'перевірки пройдено'}`;
