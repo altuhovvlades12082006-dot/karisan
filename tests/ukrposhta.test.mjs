@@ -27,3 +27,16 @@ test('Ukrposhta canonical city and office survive checkout and CRM without dupli
 test('incomplete office rows cannot be selected',async()=>{
  assert.deepEqual(await ukrBranches(env,'01001',mock([{...row,CITY_UA:null},{...row,ADDRESS:null,PO_SHORT:null}])),[]);
 });
+test('locker type is verified, a payment terminal is not a locker',async()=>{
+ const locker={...row,TYPE_ACRONYM:'П-т'};
+ const d={branchId:'2700',postcode:'01001',type:'postomat'};
+ assert.equal((await verifyUkrSelection(env,d,mock(locker))).type,'postomat');
+ await assert.rejects(verifyUkrSelection(env,d,mock({...row,POSTTERMINAL:'1'})),/змінилося/);
+});
+test('address search normalizes apostrophes, house numbers and whitespace',async()=>{
+ const {cleanQuery,matchesAddress}=await import('../public/delivery-search.js');
+ const point={address:"вул. Кам'янецька, 19а"};
+ assert.equal(cleanQuery('  Кам’янецька   19 '),"Кам'янецька 19");
+ assert.ok(matchesAddress(point,'19 камянецька'));
+ assert.ok(!matchesAddress(point,'9'));
+});

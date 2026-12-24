@@ -9,7 +9,9 @@ async function ukrCall(env,method,params,fetcher){
  const rows=body.Entries.Entry;return Array.isArray(rows)?rows:rows?[rows]:[];
 }
 const available=b=>String(b.LOCK_CODE)==='0'&&String(b.IS_NODISTRICT??'0')==='0'&&String(b.RESTRICTED_ACCESS??'0')==='0'&&String(b.IS_SECURITY??'0')==='0'&&!!text(b.ADDRESS||b.PO_SHORT)&&!!text(b.CITY_UA||b.PDCITY_UA)&&id(b.ID)&&/^\d{5}$/.test(String(b.POSTINDEX||''));
-const point=b=>({id:String(b.ID),postcode:String(b.POSTINDEX),city:text(b.CITY_UA||b.PDCITY_UA),cityId:String(b.POCITY_ID||b.CITY_ID||''),label:[b.CITY_UA||b.PDCITY_UA,b.ADDRESS||b.PO_SHORT].filter(Boolean).map(text).join(' · '),address:text(b.ADDRESS),coordinates:deliveryCoordinates(b.LATTITUDE??b.LATITUDE,b.LONGITUDE),phone:/^\+?[\d\s()-]{6,30}$/.test(b.PHONE||'')?String(b.PHONE).replace(/[^\d+]/g,''):''});
+// POSTTERMINAL describes card acceptance, not a locker.
+const kind=b=>[b.POSTOFFICE_TYPE,b.TYPE_ACRONYM,b.TYPE_LONG,b.TYPE_SHORT,b.PO_SHORT].some(v=>/^(?:п[-‑]т|поштомат)(?:$|[ .№])/iu.test(text(v)))?'postomat':'branch';
+const point=b=>({type:kind(b),id:String(b.ID),postcode:String(b.POSTINDEX),city:text(b.CITY_UA||b.PDCITY_UA),cityId:String(b.POCITY_ID||b.CITY_ID||''),label:[b.CITY_UA||b.PDCITY_UA,b.ADDRESS||b.PO_SHORT].filter(Boolean).map(text).join(' · '),address:text(b.ADDRESS),coordinates:deliveryCoordinates(b.LATTITUDE??b.LATITUDE,b.LONGITUDE),phone:/^\+?[\d\s()-]{6,30}$/.test(b.PHONE||'')?String(b.PHONE).replace(/[^\d+]/g,''):''});
 export async function ukrCities(env,q,fetcher=fetch){
  if(typeof q!=='string'||q.trim().length<2||q.length>100)throw Error('invalid_query');
  const rows=await ukrCall(env,'get_city_by_region_id_and_district_id_and_city_ua',{city_ua:q.trim()},fetcher);
@@ -28,6 +30,6 @@ export async function ukrBranches(env,postcode,fetcher=fetch){
 export async function verifyUkrSelection(env,delivery,fetcher=fetch){
   if(!/^\d{1,12}$/.test(delivery.branchId||''))throw Error('Оберіть відділення Укрпошти зі списку');
   const match=(await ukrBranches(env,delivery.postcode,fetcher)).find(x=>x.id===delivery.branchId);
-  if(!match)throw Error('Відділення Укрпошти змінилося. Оберіть його повторно');
-  return {...delivery,cityRef:id(match.cityId)?match.cityId:null,city:match.city,branch:match.address||match.label,branchId:match.id,postcode:match.postcode,verified:true};
+  if(!match||delivery.type&&delivery.type!==match.type)throw Error('Відділення Укрпошти змінилося. Оберіть його повторно');
+  return {...delivery,type:match.type,cityRef:id(match.cityId)?match.cityId:null,city:match.city,branch:match.address||match.label,branchId:match.id,postcode:match.postcode,verified:true};
 }

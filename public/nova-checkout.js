@@ -1,3 +1,4 @@
+import {cleanQuery,suggestions} from './delivery-search.js';
 // Enhances existing checkout controls; no external widget or API key in the browser.
 import {deliveryRequestScope} from './delivery-request.js';
 import {mountPointMap} from './point-map.js';
@@ -20,6 +21,15 @@ export function mountNovaCheckout(form,{enabled,lang,draft}){
   cityInput.closest('label').after(box);
   box.querySelector('[data-city-find]').textContent=labels.find;box.querySelector('[data-city-label]').textContent=labels.city;box.querySelector('[data-type-label]').textContent=labels.type;box.querySelector('[value="branch"]').textContent=labels.branch;box.querySelector('[value="postomat"]').textContent=labels.locker;box.querySelector('[data-search-label]').textContent=labels.number;
   const cities=box.querySelector('[data-cities]'),type=box.querySelector('[name="novaType"]'),search=box.querySelector('[data-branch-search]'),moreCities=box.querySelector('[data-city-more]');moreCities.textContent=labels.more;
+  suggestions(cities,lang);
+  search.type='search';search.autocomplete='off';search.disabled=!draft.cityRef;
+  let streetTimer;
+  search.addEventListener('input',()=>{
+    if(!isNova())return;
+    clearTimeout(streetTimer);generation++;requests.cancel();clearBranch();lookup.disabled=false;
+    form.querySelector('#branch-options-label').hidden=true;
+    streetTimer=setTimeout(()=>findBranches(),400);
+  });
   // Keep the existing select as the form value, expose two explicit choices.
   type.closest('label').hidden=true;
   const choices=document.createElement('fieldset');choices.className='nova-type-choices';const legend=document.createElement('legend');legend.textContent=labels.type;choices.append(legend);
@@ -31,19 +41,32 @@ export function mountNovaCheckout(form,{enabled,lang,draft}){
   const requests=deliveryRequestScope();
   const isNova=()=>form.elements.carrier.value==='nova'&&enabled;
   function clearBranch(){refs.branchRef.value='';refs.branchNumber.value='';refs.deliveryType.value='';branchInput.value='';branchMap.clear();branchSelect.replaceChildren(new Option(labels.choose,''));moreBranches.hidden=true;showPoint(null);pointMap.setPoints([]);}
-  function reset(){generation++;requests.cancel();refs.cityRef.value='';clearBranch();cityMap.clear();cities.replaceChildren(new Option('—',''));moreCities.hidden=true;form.querySelector('#branch-options-label').hidden=true;}
+  function reset(){clearTimeout(streetTimer);clearTimeout(cityTimer);search.value='';search.disabled=true;lookup.disabled=false;generation++;requests.cancel();refs.cityRef.value='';clearBranch();cityMap.clear();cities.replaceChildren(new Option('—',''));moreCities.hidden=true;form.querySelector('#branch-options-label').hidden=true;}
   function toggle(){reset();box.hidden=!isNova();mapHost.hidden=!isNova();branchInput.readOnly=true;branchInput.closest('label').hidden=true;moreBranches.hidden=true;if(isNova())status.textContent=labels.select;}
-  async function get(params){const request=requests.start();const r=await fetch('/api/delivery?'+new URLSearchParams({carrier:'nova',...params}),{cache:'no-store',signal:request.signal});if(!r.ok)throw Error();return r.json();}
-  async function findCities(next=false){if(!isNova())return;const q=next?cityQuery:cityInput.value.trim();if(q.length<2)return;const token=++generation,page=next?cityPage+1:1;if(!next){refs.cityRef.value='';clearBranch();cityMap.clear();cities.replaceChildren(new Option('—',''));}moreCities.disabled=true;
-    try{const data=await get({action:'cities',q,page});if(token!==generation||!isNova()||!form.isConnected)return;for(const c of data.cities){if(!cityMap.has(c.id))cities.add(new Option(c.label,c.id));cityMap.set(c.id,c);}cityPage=page;cityQuery=q;moreCities.hidden=!data.hasMore;status.textContent=data.cities.length?'':labels.error;}catch{if(token===generation&&form.isConnected)status.textContent=labels.error;}finally{moreCities.disabled=false;}
+  async function get(params){
+    const {signal}=requests.start();
+    const url='/api/delivery?'+new URLSearchParams({carrier:'nova',...params});
+    const read=()=>fetch(url,{cache:'no-store',signal});
+    let response=await read();
+    if([502,503,504].includes(response.status)){
+      await new Promise(resolve=>setTimeout(resolve,500));
+      signal.throwIfAborted();
+      response=await read();
+    }
+    if(!response.ok)throw Error();
+    return response.json();
   }
-  async function findBranches(next=false){if(!isNova()||!refs.cityRef.value){if(isNova())status.textContent=labels.select;return;}const token=++generation,page=next?branchPage+1:1,q=next?branchQuery:search.value.trim();if(!next)clearBranch();lookup.disabled=true;moreBranches.disabled=true;status.textContent=labels.loading;
+  async function findCities(next=false){clearTimeout(cityTimer);if(!isNova())return;const q=next?cityQuery:cityInput.value.trim();if(q.length<2)return;const token=++generation,page=next?cityPage+1:1;if(!next){clearTimeout(streetTimer);search.value='';search.disabled=true;lookup.disabled=false;refs.cityRef.value='';clearBranch();cityMap.clear();cities.replaceChildren(new Option('—',''));}moreCities.disabled=true;
+    try{const data=await get({action:'cities',q,page});if(token!==generation||!isNova()||!form.isConnected)return;for(const c of data.cities){if(!cityMap.has(c.id))cities.add(new Option(c.label,c.id));cityMap.set(c.id,c);}cityPage=page;cityQuery=q;moreCities.hidden=!data.hasMore;status.textContent=data.cities.length?'':labels.error;
+    if(!next&&data.cities.length===1&&cleanQuery(data.cities[0].name).toLowerCase()===cleanQuery(q).toLowerCase()){cities.value=data.cities[0].id;cities.dispatchEvent(new Event('change'));}}catch{if(token===generation&&form.isConnected)status.textContent=labels.error;}finally{moreCities.disabled=false;}
+  }
+  async function findBranches(next=false){clearTimeout(streetTimer);if(!isNova()||!refs.cityRef.value){if(isNova())status.textContent=labels.select;return;}const token=++generation,page=next?branchPage+1:1,q=next?branchQuery:cleanQuery(search.value);if(!next)clearBranch();lookup.disabled=true;moreBranches.disabled=true;status.textContent=labels.loading;
     try{const data=await get({action:'branches',cityRef:refs.cityRef.value,q,type:type.value,page});if(token!==generation||!isNova()||!form.isConnected)return;for(const b of data.branches){if(b.type!==type.value)continue;if(!branchMap.has(b.id))branchSelect.add(new Option(b.address||b.label,b.id));branchMap.set(b.id,b);}pointMap.setPoints([...branchMap.values()]);branchPage=page;branchQuery=q;form.querySelector('#branch-options-label').hidden=false;moreBranches.hidden=!data.hasMore;status.textContent=branchMap.size?'':labels.empty;}catch{if(token===generation&&form.isConnected)status.textContent=labels.error;}finally{if(token===generation){lookup.disabled=!isNova();moreBranches.disabled=false;}}
   }
   box.querySelector('[data-city-find]').onclick=()=>findCities();moreCities.onclick=()=>findCities(true);moreBranches.onclick=()=>findBranches(true);
   let cityTimer;cityInput.addEventListener('input',()=>{if(!isNova())return;reset();clearTimeout(cityTimer);if(isNova()&&cityInput.value.trim().length>=2)cityTimer=setTimeout(()=>findCities(),450);});branchInput.addEventListener('input',()=>{refs.branchRef.value='';refs.branchNumber.value='';refs.deliveryType.value='';});
-  cities.onchange=()=>{generation++;const selected=cityMap.get(cities.value);refs.cityRef.value=selected?.id||'';clearBranch();if(selected){cityInput.value=selected.name;findBranches();}};
-  type.onchange=()=>{generation++;requests.cancel();clearBranch();findBranches();};lookup.addEventListener('click',()=>{if(isNova())findBranches();});
+  cities.onchange=()=>{clearTimeout(cityTimer);clearTimeout(streetTimer);requests.cancel();search.value='';search.disabled=!cities.value;lookup.disabled=false;generation++;const selected=cityMap.get(cities.value);refs.cityRef.value=selected?.id||'';clearBranch();if(selected){cityInput.value=selected.name;findBranches();}};
+  type.onchange=()=>{clearTimeout(streetTimer);if(!refs.cityRef.value)return;generation++;requests.cancel();clearBranch();findBranches();};lookup.addEventListener('click',()=>{if(isNova())findBranches();});
   branchSelect.addEventListener('change',()=>{if(!isNova())return;const b=branchMap.get(branchSelect.value);refs.branchRef.value=b?.id||'';refs.branchNumber.value=b?.number||'';refs.deliveryType.value=b?.type||'';branchInput.value=b?.label||'';showPoint(b);pointMap.select(b?.id);});
   for(const input of [cityInput,search])input.addEventListener('keydown',e=>{if(e.key==='Enter'&&isNova()){e.preventDefault();input===cityInput?findCities():findBranches();}});
   for(const radio of form.elements.carrier)radio.addEventListener('change',toggle);
