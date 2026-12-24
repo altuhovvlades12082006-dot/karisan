@@ -1,3 +1,4 @@
+*{box-sizing:border-box}body{margin:0}button{border:0;font:inherit}#home{text-decoration:none}small{line-height:1.55}
 body{background:#f8f6f3;color:#302438;font:16px/1.55 system-ui,sans-serif}
 main{width:min(92%,560px);margin:clamp(16px,6vh,70px) auto;padding:clamp(20px,5vw,44px);background:white;border:1px solid #ede7e3;border-radius:22px;box-shadow:0 12px 50px #39203109;overflow-wrap:anywhere}
 #home{display:flex;align-items:center;justify-content:space-between;color:inherit;font-size:14px}
