@@ -4,6 +4,7 @@ declare namespace Cloudflare {
     SUPABASE_URL?: string;
     SUPABASE_PUBLISHABLE_KEY?: string;
     CUSTOMER_ACCOUNTS_ENABLED?: string;
+    CUSTOMER_MAIL_ENABLED?: string;
     SUPABASE_SERVICE_ROLE_KEY?: string;
     PUBLIC_SITE_URL?: string;
     DB?: D1Database;

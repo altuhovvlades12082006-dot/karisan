@@ -13,6 +13,8 @@ function openProduct(id){location.href=languagePrefix+'/item/'+encodeURIComponen
 if(isProductPage){document.body.classList.add('product-page');const old=document.querySelector('#product-dialog'),section=document.createElement('section');section.id='product-dialog';section.innerHTML=old.innerHTML;old.replaceWith(section);document.querySelector('main').before(section);document.querySelectorAll('a[href^="#"]').forEach(a=>a.setAttribute('href',languagePrefix+'/'+a.getAttribute('href')))}
 
 let lang=languagePrefix.slice(1)||'uk';
+const accountLink=document.querySelector('a[href="/account"]');
+if(accountLink){accountLink.href='/account?lang='+lang;accountLink.setAttribute('aria-label',({uk:'Особистий кабінет',ru:'Личный кабинет',en:'My account'})[lang]);}
 
 
 const subs=['gold','stripe','satin','washed','flannel','linen-new'];const name=id=>{let c=categories.find(c=>c[0]===id);return c?c[{uk:1,ru:2,en:3}[lang]]:id};

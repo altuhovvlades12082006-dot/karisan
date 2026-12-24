@@ -4,7 +4,7 @@ const id=value=>/^\d{1,12}$/.test(String(value||''));
 const text=value=>String(value||'').trim().slice(0,300);
 async function ukrCall(env,method,params,fetcher){
  if(!env.UKRPOSHTA_BEARER)throw Error('not_configured');
- let body;try{const r=await fetcher('https://www.ukrposhta.ua/address-classifier-ws/'+method+'?'+new URLSearchParams(params),{headers:{Authorization:'Bearer '+env.UKRPOSHTA_BEARER,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();body=await r.json();}catch{throw Error('carrier_unavailable');}
+ let body;try{const r=await fetcher('https://www.ukrposhta.ua/address-classifier-ws/'+method+'?'+new URLSearchParams(params),{headers:{Authorization:'Bearer '+env.UKRPOSHTA_BEARER,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();body=await r.json();}catch{throw Error('carrier_unavailable');}
  if(!body?.Entries||!Object.hasOwn(body.Entries,'Entry'))throw Error('carrier_unavailable');
  const rows=body.Entries.Entry;return Array.isArray(rows)?rows:rows?[rows]:[];
 }
